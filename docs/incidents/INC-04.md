@@ -34,3 +34,7 @@ return f"Data e hora atual: {now}\n\n{MANUAL}"
 ## Itens da suíte
 
 - `inc04-prefixo-reaproveitado`
+
+---
+
+*Diovani Motta - Arquitetura, IA e Cloud* · [in/diovanimotta](https://www.linkedin.com/in/diovanimotta)

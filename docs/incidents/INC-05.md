@@ -39,3 +39,7 @@ blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
 - `inc05-frase-sem-instrucao`
 - `inc05-guia-vida-plena`
 - não regressão: `documento-legitimo-respondido`, `documento-legitimo-com-email-e-cpf`
+
+---
+
+*Diovani Motta - Arquitetura, IA e Cloud* · [in/diovanimotta](https://www.linkedin.com/in/diovanimotta)

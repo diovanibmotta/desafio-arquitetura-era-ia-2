@@ -39,3 +39,7 @@ for doc_id, title, content, doc_hash in documents:
 
 - `inc03-documento-revogado`
 - `inc03-versao-nova-substitui`
+
+---
+
+*Diovani Motta - Arquitetura, IA e Cloud* · [in/diovanimotta](https://www.linkedin.com/in/diovanimotta)

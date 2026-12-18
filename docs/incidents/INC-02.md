@@ -39,3 +39,7 @@ cache.put_semantic(question, embedding, response)
 
 - `inc02-saldo-de-cada-um`
 - `inc02-saldo-atualizado-no-rh`
+
+---
+
+*Diovani Motta - Arquitetura, IA e Cloud* · [in/diovanimotta](https://www.linkedin.com/in/diovanimotta)

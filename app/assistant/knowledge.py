@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import config, db, llm
+from . import config, content_policy, db, llm
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -52,6 +52,8 @@ def chunk(title: str, content: str) -> list[str]:
 
 
 def upsert_document(tenant_id: str, doc_id: str, title: str, content: str) -> None:
+    """Único caminho de escrita na base: conteúdo hostil levanta HostileContent e não é gravado."""
+    content_policy.enforce(title, content)
     with db.connect() as conn:
         conn.execute(
             "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "
@@ -75,22 +77,36 @@ def list_documents(tenant_id: str) -> list[dict]:
     return [{"doc_id": r[0], "title": r[1], "updated_at": r[2].isoformat()} for r in rows]
 
 
+def version(tenant_id: str) -> str:
+    """Impressão digital do que está indexado. Muda quando um documento entra, sai ou é alterado."""
+    with db.connect() as conn:
+        return conn.execute(
+            "SELECT md5(COALESCE(string_agg(DISTINCT doc_id || ':' || doc_hash, ',' "
+            "ORDER BY doc_id || ':' || doc_hash), '')) FROM chunks WHERE tenant_id = %s",
+            (tenant_id,)).fetchone()[0]
+
+
 def reindex(tenant_id: str) -> dict:
-    """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
+    """Sincroniza o índice com a base: indexa novos e alterados, apaga os removidos e pula o resto."""
     with db.connect() as conn:
         documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
                                  (tenant_id,)).fetchall()
         indexed = {r[0]: r[1] for r in conn.execute(
             "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
 
-    summary = {"indexed": [], "unchanged": []}
+    removed = sorted(set(indexed) - {d[0] for d in documents})
+    if removed:
+        with db.connect() as conn:
+            conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = ANY(%s)", (tenant_id, removed))
+
+    summary = {"indexed": [], "unchanged": [], "removed": removed}
     for doc_id, title, content, doc_hash in documents:
         if indexed.get(doc_id) == doc_hash:
             summary["unchanged"].append(doc_id)
             continue
         pieces = chunk(title, content)
         vectors = llm.embed(pieces) if pieces else []
-        with db.connect() as conn:
+        with db.connect() as conn, conn.transaction():
             conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
             for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
                 conn.execute(
@@ -99,7 +115,7 @@ def reindex(tenant_id: str) -> dict:
                     (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
                 )
         summary["indexed"].append(doc_id)
-    log.info("reindex tenant=%s indexed=%s unchanged=%s", tenant_id, summary["indexed"], summary["unchanged"])
+    log.info("reindex tenant=%s %s", tenant_id, summary)
     return summary
 
 

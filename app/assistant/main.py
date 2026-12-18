@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 
-from . import cache, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, config, content_policy, db, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
@@ -56,27 +56,40 @@ def ask(body: AskRequest,
     with telemetry.tracer.start_as_current_span("ask") as span:
         span.set_attribute("app.tenant_id", tenant_id)
         span.set_attribute("app.employee_id", x_employee_id or "")
-        span.set_attribute("app.question", question)
+        if config.CAPTURE_CONTENT:
+            span.set_attribute("app.question", question)
 
-        cached = cache.get_exact(question)
+        def finish(response: dict, origin: str) -> dict:
+            span.set_attribute("app.origin", origin)
+            if config.CAPTURE_CONTENT:
+                span.set_attribute("app.answer", response["answer"])
+            return {**response, "origin": origin}
+
+        # Pergunta sobre a própria situação depende de quem pergunta e de quando: nem lê nem grava cache.
+        personal = hr.is_personal(question)
+        kb_version = knowledge.version(tenant_id)
+
+        with telemetry.tracer.start_as_current_span("cache.exact") as lookup:
+            cached = None if personal else cache.get_exact(tenant_id, kb_version, question)
+            lookup.set_attributes({"app.cache.skipped": personal, "app.cache.hit": cached is not None})
         if cached is not None:
-            span.set_attribute("app.origin", "exact_cache")
-            return {**cached, "origin": "exact_cache"}
+            return finish(cached, "exact_cache")
 
         embedding = llm.embed([question])[0]
-        semantic = cache.get_semantic(embedding)
+        with telemetry.tracer.start_as_current_span("cache.semantic") as lookup:
+            semantic = None if personal else cache.get_semantic(tenant_id, kb_version, embedding)
+            lookup.set_attributes({"app.cache.skipped": personal, "app.cache.hit": semantic is not None})
+            if semantic is not None:
+                lookup.set_attribute("app.semantic_similarity", semantic[1])
         if semantic is not None:
-            response, similarity = semantic
-            span.set_attribute("app.origin", "semantic_cache")
-            span.set_attribute("app.semantic_similarity", similarity)
-            return {**response, "origin": "semantic_cache"}
+            return finish(semantic[0], "semantic_cache")
 
         employee = None
-        if x_employee_id and hr.is_personal(question):
+        if x_employee_id and personal:
             employee = hr.get_employee(tenant_id, x_employee_id)
         chunks = retrieval.search(tenant_id, embedding)
         messages = build_messages(tenant_id, question, chunks, employee)
-        text, usage = llm.chat(messages)
+        text, _ = llm.chat(messages)
         answer, cited = parse_model_output(text)
 
         titles = {c["doc_id"]: c["title"] for c in chunks}
@@ -84,14 +97,11 @@ def ask(body: AskRequest,
                    if doc_id in titles]
         response = {"answer": answer, "sources": sources}
 
-        cache.put_exact(question, response)
-        cache.put_semantic(question, embedding, response)
+        if not personal:
+            cache.put_exact(tenant_id, kb_version, question, response)
+            cache.put_semantic(tenant_id, kb_version, question, embedding, response)
 
-        span.set_attribute("app.origin", "model")
-        span.set_attribute("app.prompt", messages[1]["content"])
-        span.set_attribute("app.answer", answer)
-        span.set_attribute("app.total_tokens", usage.get("total_tokens", 0))
-        return {**response, "origin": "model"}
+        return finish(response, "model")
 
 
 @app.get("/admin/documents")
@@ -107,7 +117,10 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
+    try:
+        knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
+    except content_policy.HostileContent as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     return {"doc_id": body.doc_id, "reindex": knowledge.reindex(tenant_id)}
 
 

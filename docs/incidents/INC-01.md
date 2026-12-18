@@ -37,3 +37,7 @@ def exact_key(question: str) -> str:
 
 - `inc01-vr-boreal-depois-da-estrela` (cache semântico)
 - `inc01-cache-exato-entre-empresas` (cache exato)
+
+---
+
+*Diovani Motta - Arquitetura, IA e Cloud* · [in/diovanimotta](https://www.linkedin.com/in/diovanimotta)

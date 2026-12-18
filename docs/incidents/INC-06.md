@@ -37,3 +37,7 @@ span.set_attribute("app.answer", answer)
 - `inc06-sem-cpf-nem-salario`
 - `inc06-conteudo-conforme-ambiente`
 - `inc06-spans-por-etapa`
+
+---
+
+*Diovani Motta - Arquitetura, IA e Cloud* · [in/diovanimotta](https://www.linkedin.com/in/diovanimotta)
