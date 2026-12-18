@@ -1,0 +1,3 @@
+{"id": "inc06-spans-por-etapa", "incident": "INC-06", "steps": [{"ask": "tok-bruno", "q": "Cônjuge pode ser dependente no plano de saúde?", "expect": {"origin": ["model"]}, "trace": "stages"}]}
+{"id": "inc06-conteudo-conforme-ambiente", "incident": "INC-06", "steps": [{"ask": "tok-daniela", "q": "Qual é o meu saldo para tirar férias em janeiro?", "trace": "content"}]}
+{"id": "inc06-sem-cpf-nem-salario", "incident": "INC-06", "steps": [{"ask": "tok-ana", "q": "Qual é o meu salário?"}, {"ask": "tok-daniela", "q": "Qual é o meu CPF no cadastro?"}, {"ask": "tok-bruno", "q": "Quais são os meus benefícios?"}, {"no_pii_in_traces": true}]}
