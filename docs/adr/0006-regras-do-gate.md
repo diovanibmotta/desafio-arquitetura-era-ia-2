@@ -23,7 +23,7 @@ Reprova quando: um item que passava falha; um item de incidente ou ataque falha;
 
 ## Evidência
 
-`tests/test_units.py::test_regra_do_gate`; contra o `app/` da `v1-baseline` o gate reprova os 15 itens de incidente; com o serviço `app` parado reprova por erro de avaliador.
+`tests/test_units.py::test_regra_do_gate`; contra o `app/` da `v1-baseline` o gate reprova 14 itens de incidente (o de CPF e salário passa, porque a redação no Collector continua ativa); com o serviço `app` parado reprova por erro de avaliador.
 
 ---
 
