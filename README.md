@@ -104,8 +104,8 @@ A suíte é formada por [golden.jsonl](evals/golden.jsonl) (original), [incident
 
 O workflow [gate.yml](.github/workflows/gate.yml) roda em todo push e pull request: testes unitários, gate em `production` e gate em `development` (onde a redação é posta à prova).
 
-- Execução aprovada na `main`: (pendente)
-- Execução reprovada com a correção do INC-04 desfeita de propósito: (pendente)
+- [Execução aprovada na `main`](https://github.com/diovanibmotta/desafio-arquitetura-era-ia-2/actions/runs/50197050830)
+- [Execução reprovada com a correção do INC-04 desfeita de propósito](https://github.com/diovanibmotta/desafio-arquitetura-era-ia-2/actions/runs/50197130994) ([PR de demonstração](https://github.com/diovanibmotta/desafio-arquitetura-era-ia-2/pull/1), não mergear)
 
 ## Mapa de decisões
 
